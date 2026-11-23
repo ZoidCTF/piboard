@@ -1,5 +1,6 @@
-# Holds the secret calendar URL
+# Holds the secret calendar URL and Home Assistant token (and so do its backups)
 config.json
+config.json.bak*
 
 .venv/
 cache/
