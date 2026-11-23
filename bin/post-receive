@@ -1,0 +1,20 @@
+#!/bin/bash
+# Git hook for the Pi checkout: ~/piboard/.git/hooks/post-receive links here (see README, "Deploying changes").
+# Runs after `git push pi master` has updated ~/piboard (receive.denyCurrentBranch=updateInstead).
+# It applies the change: restart the server for server/ changes, relaunch Chromium for web/ changes.
+cd "${GIT_DIR:-.git}/.." && unset GIT_DIR   # hooks start inside .git
+PORT=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("port", 8080))' config.json 2>/dev/null || echo 8080)
+while read -r old new ref; do
+  [ "$ref" = refs/heads/master ] || continue
+  if [ "$old" = 0000000000000000000000000000000000000000 ]; then changed="server/ web/"; else changed=$(git diff --name-only "$old" "$new"); fi
+  if echo "$changed" | grep -q '^server/\|^requirements.txt'; then
+    sudo -n systemctl restart piboard && echo "piboard: server restarted"
+  fi
+  if echo "$changed" | grep -q '^web/\|^server/'; then
+    # kiosk.sh relaunches Chromium within a few seconds; wait for the server first.
+    for _ in $(seq 1 30); do curl -fs -o /dev/null "http://localhost:$PORT/api/health" && break; sleep 1; done
+    pkill -x chromium && echo "piboard: Chromium relaunching with the new page"
+  fi
+  echo "$changed" | grep -q '^bin/kiosk.sh' && echo "piboard: bin/kiosk.sh changed; it takes effect after a reboot"
+done
+exit 0

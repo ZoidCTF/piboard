@@ -33,6 +33,24 @@ Put background photos (`.jpg`, `.png`, `.webp`) in `photos/`. With more than one
 - Home Assistant (`home_assistant` in `config.json`: `url`, a long-lived access `token` from your HA profile, and entity ids; see `config.example.json`): an "Inside" card with each thermostat's temperature, humidity and a dot while heating, plus CO₂; notices for a water leak, a fridge/freezer door left open, an oven on for 90+ minutes, high CO₂, the alarm being armed, a car charging, and a package at the door. When the doorbell rings, its camera takes over the card panel for three minutes. The token stays on the server: the page gets a summary from `/api/home` and snapshots from `/api/camera/camera` (or `package_camera`). Leave `token` empty to turn it off.
 - For testing: `?month=N` previews another season's cards, `?card=fires` (or `wotd`, `trip`, `summer`, `snow`, `roads`, `aurora`) holds one card, `?aurora=N` fakes tonight's Kp, `?night=1` / `?night=0` forces night mode, `?photo=N` starts on a given photo, `?at=HH:MM` simulates the time of day for the sky light, and `?wx=rain|drizzle|thunder|snow|sleet|fog` forces visible weather. On the Pi, `bin/kiosk.sh '?wx=rain'` runs the kiosk with such a suffix.
 
+## Deploying changes
+
+`~/piboard` on the Pi is a git checkout that you push to directly, so the Pi needs no GitHub access:
+
+```bash
+# once, on the Pi
+cd ~/piboard && git config receive.denyCurrentBranch updateInstead
+ln -sf ../../bin/post-receive .git/hooks/post-receive
+# once, on your computer
+git remote add pi zoid@piboard:piboard
+# then, after committing
+git push pi master
+```
+
+The push updates the files in place. The hook, `bin/post-receive`, restarts the server when `server/` changes and relaunches Chromium when `web/` changes. Changes to `bin/kiosk.sh` take effect after a reboot.
+
+For a quick test you can still copy a file over with `scp`. `git status` on the Pi then shows what differs from the last push, and the next push is refused until you commit the change on your computer or discard it on the Pi with `git checkout -- .`. `config.json`, `cache/`, `.venv/` and the photos are ignored, so they're never touched.
+
 ## Handy commands
 
 ```bash

@@ -1,1 +1,2 @@
 *.sh text eol=lf
+bin/post-receive text eol=lf
