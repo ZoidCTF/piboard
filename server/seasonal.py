@@ -21,6 +21,7 @@ DEFAULTS = {
     "winter_months": [11, 12, 1, 2, 3, 4],
     "frost_months": [3, 4, 5, 9, 10, 11],
     "lake_station": "08NM083",
+    "lake": {"name": "Okanagan Lake", "gauge": "Kelowna"},   # labels for the lake card
     "ski": {"name": "Big White", "latitude": 49.7317, "longitude": -118.9431, "elevation": 1950},
     "roads": {
         "highways": ["5", "97C", "97", "33"],

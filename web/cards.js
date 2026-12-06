@@ -151,8 +151,8 @@ const Cards = (() => {
     if (lake) {
       const ch = lake.change_cm_7d;
       const trend = ch == null ? "" : ch === 0 ? "steady this week" : `${ch > 0 ? "▲" : "▼"} ${Math.abs(ch)} cm this week`;
-      lk = `<div class="lake"><div class="big-name">Okanagan Lake</div><div class="line">${trend}</div>` +
-        `<div class="sub">Kelowna gauge ${lake.level_m.toFixed(2)} m</div></div>`;
+      lk = `<div class="lake"><div class="big-name">${s.lake.name}</div><div class="line">${trend}</div>` +
+        `<div class="sub">${s.lake.gauge} gauge ${lake.level_m.toFixed(2)} m</div></div>`;
     }
     return `<div class="kicker">Sun &amp; lake</div><div class="card-row">${uv}${lk}</div>`;
   }

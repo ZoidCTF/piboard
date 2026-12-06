@@ -292,7 +292,8 @@ function setMapActive(on) {
 }
 
 function setupMap() {
-  const { url, reload_minutes: minutes } = cfg.map || {};
+  const { url, reload_minutes: minutes, label } = cfg.map || {};
+  if (label) document.querySelector("#map .pin-label").textContent = label;
   if (!url) {
     $("map").hidden = true;
     return;

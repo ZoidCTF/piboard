@@ -33,6 +33,7 @@
   },
   "map": {
     "url": "https://earth.nullschool.net/#current/wind/surface/level/overlay=temp/orthographic=-119.50,49.89,1500",
+    "label": "Kelowna",
     "reload_minutes": 60
   },
   "photos": {
