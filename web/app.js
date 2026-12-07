@@ -242,9 +242,19 @@ function renderMoon(now) {
     `<div class="line">${Math.round(m.illumination * 100)}% lit</div><div class="line">${label} ${date}</div></div>`;
 }
 
-/* Background photos: crossfade between two layers. */
+/* Background photos: crossfade between two layers, in a shuffled order that is
+   dealt again after each pass, so the daily reload doesn't repeat the same sequence. */
 let photos = [];
+let photoSig = "";
 let photoIdx = 0;
+
+function shuffle(list) {
+  for (let i = list.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [list[i], list[j]] = [list[j], list[i]];
+  }
+  return list;
+}
 let front = $("photoA");
 let back = $("photoB");
 
@@ -265,10 +275,16 @@ async function loadPhotos() {
     // Older servers return plain URLs; newer ones {url, credit}.
     const list = ((await getJSON("/api/photos")).data || []).map((p) => (typeof p === "string" ? { url: p, credit: "" } : p));
     const sig = list.map((p) => p.url).join();
-    if (sig !== photos.map((p) => p.url).join()) {
-      photos = list;
-      // ?photo=N starts on a given photo (for testing).
-      photoIdx = Math.min(Number(params.get("photo")) || 0, Math.max(photos.length - 1, 0));
+    if (sig !== photoSig) {
+      photoSig = sig;
+      // ?photo=N shows photos in name order, starting on photo N (for testing).
+      if (params.has("photo")) {
+        photos = list;
+        photoIdx = Math.min(Number(params.get("photo")) || 0, Math.max(photos.length - 1, 0));
+      } else {
+        photos = shuffle(list);
+        photoIdx = 0;
+      }
       if (photos.length) showPhoto(photos[photoIdx]);
     }
   } catch (err) {
@@ -279,6 +295,12 @@ async function loadPhotos() {
 function nextPhoto() {
   if (photos.length < 2) return;
   photoIdx = (photoIdx + 1) % photos.length;
+  if (photoIdx === 0 && !params.has("photo")) {
+    // New pass: deal a fresh order, but don't show the same photo twice in a row.
+    const last = photos[photos.length - 1];
+    shuffle(photos);
+    if (photos[0] === last) [photos[0], photos[photos.length - 1]] = [photos[photos.length - 1], photos[0]];
+  }
   showPhoto(photos[photoIdx]);
 }
 
