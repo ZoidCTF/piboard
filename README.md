@@ -5,6 +5,7 @@ A self-hosted wall dashboard for a Raspberry Pi 5 driving a 1920×1080 screen. S
 - `server/` is a stdlib Python HTTP server. It fetches weather (Open-Meteo), the calendar (iCal), the word of the day (Merriam-Webster RSS) and currency rates (Frankfurter, with open.er-api.com as a fallback) on a schedule, and caches the last good result in `cache/`.
 - `web/` holds the full-screen page. It polls `/api/*` and keeps showing old data if a request fails.
 - `bin/kiosk.sh` waits for the server, then keeps Chromium running in kiosk mode. It restarts Chromium when the page stops pinging `/api/ping` for two minutes (a blank page after a busy boot, or a frozen tab), when a Chromium renderer nears its open-file limit (each unread fetch response holds a 2 MB shared-memory handle, and at 1024 the screen goes white; the page reads every response, so this is a safety net), or when the screen is all white twice in a row. Chromium's errors go to `~/.cache/piboard-chromium.log`, with the previous run's kept as `.log.1`.
+- Wi-Fi: `install.sh` turns off Wi-Fi power saving (it made the Pi's Wi-Fi drop most of its packets) and installs `wifi-watchdog.timer`, which runs `bin/wifi-watchdog.sh` every minute. If the Wi-Fi can't reach the router for two checks in a row it reconnects, letting the Pi pick the best access point again; if that keeps failing it restarts NetworkManager. It does nothing while Ethernet is plugged in. Its log: `journalctl -t wifi-watchdog`. Don't pin the Pi to one access point: when that link falters it has nowhere to go and stops at a Wi-Fi password prompt.
 - `install.sh` sets up the venv, the systemd service, desktop autostart, autologin and no screen blanking. It's safe to re-run.
 
 ## Install on the Pi
@@ -47,7 +48,7 @@ git remote add pi zoid@piboard:piboard
 git push pi master
 ```
 
-The push updates the files in place. The hook, `bin/post-receive`, restarts the server when `server/` changes and relaunches Chromium when `web/` changes. Changes to `bin/kiosk.sh` take effect after a reboot.
+The push updates the files in place. The hook, `bin/post-receive`, restarts the server when `server/` changes and relaunches Chromium when `web/` changes. Changes to `bin/kiosk.sh` take effect after a reboot; `bin/wifi-watchdog.sh` changes apply at its next run, but new units or settings in `install.sh` need `./install.sh` run on the Pi.
 
 For a quick test you can still copy a file over with `scp`. `git status` on the Pi then shows what differs from the last push, and the next push is refused until you commit the change on your computer or discard it on the Pi with `git checkout -- .`. `config.json`, `cache/`, `.venv/` and the photos are ignored, so they're never touched.
 

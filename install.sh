@@ -64,6 +64,26 @@ rm -f "$tmp"
 sudo systemctl enable piboard.service >/dev/null 2>&1
 sudo systemctl restart piboard.service
 
+echo "==> Wi-Fi"
+# Power saving makes the Pi's Wi-Fi drop packets and stall; turn it off on each Wi-Fi connection.
+if command -v nmcli >/dev/null; then
+  nmcli -t -f NAME,TYPE connection show | awk -F: '$2 == "802-11-wireless" { print $1 }' | while read -r c; do
+    [ "$(nmcli -g 802-11-wireless.powersave connection show "$c")" = 2 ] ||
+      sudo nmcli connection modify "$c" 802-11-wireless.powersave 2
+  done
+fi
+# The watchdog reconnects the Wi-Fi if it stops reaching the router (see bin/wifi-watchdog.sh).
+chmod +x "$DIR/bin/wifi-watchdog.sh"
+tmp=$(mktemp)
+printf '[Unit]\nDescription=piboard Wi-Fi watchdog\n\n[Service]\nType=oneshot\nExecStart=%s\n' \
+  "$DIR/bin/wifi-watchdog.sh" >"$tmp"
+sudo cmp -s "$tmp" /etc/systemd/system/wifi-watchdog.service || sudo install -m 644 "$tmp" /etc/systemd/system/wifi-watchdog.service
+printf '[Unit]\nDescription=Check the Wi-Fi every minute\n\n[Timer]\nOnBootSec=3min\nOnUnitActiveSec=1min\nAccuracySec=10s\n\n[Install]\nWantedBy=timers.target\n' >"$tmp"
+sudo cmp -s "$tmp" /etc/systemd/system/wifi-watchdog.timer || sudo install -m 644 "$tmp" /etc/systemd/system/wifi-watchdog.timer
+rm -f "$tmp"
+sudo systemctl daemon-reload
+sudo systemctl enable --now wifi-watchdog.timer >/dev/null 2>&1
+
 echo "==> Desktop session"
 chmod +x "$KIOSK"
 session="${PIBOARD_SESSION:-}"
