@@ -5,13 +5,17 @@ Like sources.py, each fetcher returns JSON-able data or raises. Which cards
 actually appear (and in which months) is decided by the page.
 """
 
+import logging
 import math
 import re
+from html import unescape
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
 
-from sources import get_json, wmo_icon
+from sources import get_json, http_get, wmo_icon
+
+log = logging.getLogger(__name__)
 
 DEFAULTS = {
     "card_seconds": 20,
@@ -24,7 +28,9 @@ DEFAULTS = {
     "lake": {"name": "Okanagan Lake", "gauge": "Kelowna"},   # labels for the lake card
     "ski": {"name": "Big White", "latitude": 49.7317, "longitude": -118.9431, "elevation": 1950,
             # A still webcam image the resort updates in place; leave out "cam" for none.
-            "cam": {"name": "Pow Cam", "url": "https://www.bigwhite.com/sites/default/files/powpow_238.jpg"}},
+            "cam": {"name": "Pow Cam", "url": "https://www.bigwhite.com/sites/default/files/powpow_238.jpg"},
+            # Big White's daily snow report page: official new snow, base and temperature.
+            "report_url": "https://www.bigwhite.com/daily-snow-report"},
     "roads": {
         "highways": ["5", "97C", "97", "33"],
         "radius_km": 150,
@@ -156,7 +162,7 @@ def lake(cfg):
     }
 
 
-# --- Ski-hill snow (Open-Meteo at the resort's elevation) ----------------------
+# --- Ski-hill snow (the resort's report, Open-Meteo for the forecast) ---------
 
 def snow(cfg):
     s = settings(cfg)["ski"]
@@ -173,14 +179,45 @@ def snow(cfg):
     cur, h = d["current"], d["hourly"]
     i = h["time"].index(cur["time"][:13] + ":00")
     fall = [v or 0 for v in h["snowfall"]]
-    return {
+    out = {
         "name": s["name"],
         "temp": cur["temperature_2m"],
         "icon": wmo_icon(cur["weather_code"], bool(cur["is_day"])),
         "new_24h_cm": round(sum(fall[max(0, i - 23):i + 1]), 1),
         "next_72h_cm": round(sum(fall[i + 1:i + 73]), 1),
         "depth_cm": round((h["snow_depth"][i] or 0) * 100),
+        "official": False,
     }
+    # The resort's own numbers replace the model's where it publishes them; the
+    # 3-day forecast stays Open-Meteo's. If the page can't be read, the model stands.
+    if s.get("report_url"):
+        try:
+            out.update(bigwhite_report(s["report_url"]))
+        except (OSError, ValueError) as exc:
+            log.warning("snow report: %s", exc)
+    return out
+
+
+def bigwhite_report(url):
+    """Parse the metric half of Big White's daily snow report page."""
+    page = http_get(url).decode("utf-8", "replace")
+    start = page.find('id="metric"')
+    end = page.find('id="imperial"', start)
+    if start < 0:
+        raise ValueError("no metric section on the snow report page")
+    text = " ".join(unescape(re.sub(r"<[^>]+>", " ", page[start:end if end > 0 else None])).split())
+
+    def value(label):
+        m = re.search(re.escape(label) + r"\s*(-?\d+(?:\.\d+)?)", text, re.I)
+        return float(m.group(1)) if m else None
+
+    new, base, temp = value("New Snow (24hrs)"), value("Alpine snow Base"), value("Current Temperature (Live)")
+    if new is None or base is None:
+        raise ValueError("snow report page layout changed")
+    out = {"new_24h_cm": new, "depth_cm": round(base), "official": True}
+    if temp is not None:
+        out["temp"] = temp
+    return out
 
 
 # --- Highways (DriveBC) --------------------------------------------------------
