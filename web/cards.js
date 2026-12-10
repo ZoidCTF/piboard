@@ -88,10 +88,20 @@ const Cards = (() => {
     // Home Assistant: problems first, then the doorbell and things worth knowing.
     const h = data.home;
     if (h) {
+      // Danger alerts (smoke, CO) jump ahead of every other notice.
+      const alerts = h.alerts || [];
+      alerts.filter((a) => a.level === "danger").reverse().forEach((a) => out.unshift({ colour: "#ff3b3b", text: a.text }));
       for (const name of h.leaks) out.push({ colour: "#ff6b6b", text: `Water leak · ${name}` });
+      for (const a of alerts.filter((a) => a.level !== "danger")) out.push({ colour: "#f39c4a", text: a.text });
       for (const d of h.doors) out.push({ colour: "#f39c4a", text: `${d.name} open · ${duration(d.minutes)}` });
       for (const o of h.ovens) out.push({ colour: "#f39c4a", text: `${o.name} on for ${duration(o.minutes)}${o.temp != null ? ` · ${Math.round(o.temp)}°` : ""}` });
       if (h.co2 != null && h.co2 >= h.co2_limit) out.push({ colour: "#f2d45c", text: `CO₂ ${Math.round(h.co2).toLocaleString()} ppm · open a window` });
+      if (h.pm25 != null && h.pm25 >= h.pm25_limit) out.push({ colour: "#f2d45c", text: `Indoor PM2.5 ${Math.round(h.pm25)} µg/m³ · run the purifiers` });
+      const low = h.batteries || [];
+      if (low.length) {
+        const list = low.slice(0, 3).map((b) => `${b.name} ${b.pct}%`).join(", ");
+        out.push({ colour: "#f2d45c", text: `Low battery · ${list}${low.length > 3 ? ` +${low.length - 3} more` : ""}` });
+      }
       const rang = recent(h.doorbell.ring, now, DOORBELL_MINUTES);
       if (rang) out.push({ colour: "var(--accent)", text: `Doorbell · ${clock(rang)}` });
       const pkg = recent(h.doorbell.package, now, PACKAGE_MINUTES);
@@ -199,7 +209,10 @@ const Cards = (() => {
     const co2 = h.co2 != null
       ? `<div class="stat"><div class="num${h.co2 >= h.co2_limit ? " hot" : ""}">${Math.round(h.co2)}</div><div class="lbl">CO₂ ppm</div></div>`
       : "";
-    return `<div class="kicker">Inside</div><div class="card-row">${zones}${co2}</div>`;
+    const pm = h.pm25 != null
+      ? `<div class="stat"><div class="num${h.pm25 >= h.pm25_limit ? " hot" : ""}">${h.pm25 < 10 ? h.pm25.toFixed(1) : Math.round(h.pm25)}</div><div class="lbl">PM2.5 µg/m³</div></div>`
+      : "";
+    return `<div class="kicker">Inside</div><div class="card-row">${zones}${co2}${pm}</div>`;
   }
 
   function doorbellCard(h, now) {

@@ -1,11 +1,13 @@
-"""Home Assistant: indoor climate, problem notices, doorbell and car charging.
+"""Home Assistant: indoor climate and air, problem notices, doorbell and car charging.
 
 Reads entity states over HA's REST API with a long-lived access token
 (`home_assistant` in config.json). The token stays on the server; the page only
 sees the summary below and fetches camera snapshots through /api/camera/<name>.
 """
 
+import fnmatch
 import json
+import time
 import urllib.error
 import urllib.request
 from datetime import datetime, timezone
@@ -14,6 +16,8 @@ DEFAULTS = {
     "climate": [],      # climate.* entities: temperature, humidity, heating
     "co2": None,        # sensor in ppm
     "co2_limit": 1000,
+    "pm25": None,       # sensor in µg/m³
+    "pm25_limit": 25,
     "leaks": [],        # binary_sensors that turn on when wet
     "doors": [],        # binary_sensors (e.g. fridge, freezer), reported once open this long:
     "door_minutes": 3,
@@ -22,7 +26,14 @@ DEFAULTS = {
     "alarm": None,      # alarm_control_panel
     "chargers": [],     # {"name", "power": kW sensor, "energy": session kWh sensor}
     "doorbell": {},     # {"ring": event, "package": event, "camera": camera, "package_camera": camera}
+    "alerts": [],       # {"entity", "text", "level": "danger"|"warn"}: a notice while the entity is active
+    "batteries": [],    # glob patterns of battery % sensors, checked every battery_minutes:
+    "battery_low": 20,
+    "battery_minutes": 30,
 }
+
+# States that mean "nothing to report" for an alert entity (binary sensors and enum sensors).
+QUIET = {"off", "false", "closed", "inactive", "none", "clear", "ok", "normal", "not_present"}
 
 
 def settings(cfg):
@@ -90,6 +101,14 @@ def summarize(states, ha, now):
                                    "heating": a.get("hvac_action") == "heating"})
     if ha["co2"] and (s := live(ha["co2"])):
         out["co2"] = _num(s)
+    out["pm25_limit"] = ha["pm25_limit"]
+    out["pm25"] = _num(s) if ha["pm25"] and (s := live(ha["pm25"])) else None
+
+    out["alerts"] = []
+    for e in ha["alerts"]:
+        s = live(e["entity"])
+        if s and s["state"].lower() not in QUIET:
+            out["alerts"].append({"text": e.get("text") or _name(s, e), "level": e.get("level", "warn")})
 
     for e in map(_entry, ha["leaks"]):
         s = live(e["entity"])
@@ -129,7 +148,8 @@ def entity_ids(ha):
     ids = [_entry(e)["entity"] for k in ("climate", "leaks", "doors") for e in ha[k]]
     ids += [e[k] for e in ha["ovens"] for k in ("power", "temp") if e.get(k)]
     ids += [e[k] for e in ha["chargers"] for k in ("power", "energy") if e.get(k)]
-    ids += [ha[k] for k in ("co2", "alarm") if ha[k]]
+    ids += [ha[k] for k in ("co2", "pm25", "alarm") if ha[k]]
+    ids += [e["entity"] for e in ha["alerts"]]
     ids += [v for k, v in ha["doorbell"].items() if k in ("ring", "package")]
     return ids
 
@@ -143,4 +163,32 @@ def home(cfg):
         except urllib.error.HTTPError as exc:
             if exc.code != 404:   # a renamed entity just drops out; anything else is a real failure
                 raise
-    return summarize(states, ha, datetime.now(timezone.utc))
+    out = summarize(states, ha, datetime.now(timezone.utc))
+    out["batteries"] = low_batteries(ha)
+    return out
+
+
+_battery_cache = {"at": 0.0, "low": []}
+
+
+def low_batteries(ha):
+    """Battery sensors matching ha["batteries"] below battery_low, lowest first. One bulk
+    read of all states, repeated only every battery_minutes: batteries drain slowly."""
+    if not ha["batteries"]:
+        return []
+    if time.monotonic() - _battery_cache["at"] >= ha["battery_minutes"] * 60:
+        _battery_cache["at"] = time.monotonic()
+        try:
+            states = json.loads(_request(ha, "/api/states", timeout=30)[0])
+        except (OSError, ValueError):
+            return _battery_cache["low"]   # keep the last answer; try again next period
+        low = []
+        for s in states:
+            if not any(fnmatch.fnmatch(s["entity_id"], p) for p in ha["batteries"]):
+                continue
+            pct = _num(s)
+            if pct is not None and pct < ha["battery_low"]:
+                name = _name(s, {}, strip=(" Battery level", " Battery"))
+                low.append({"name": " ".join(name.split()), "pct": round(pct)})
+        _battery_cache["low"] = sorted(low, key=lambda b: b["pct"])
+    return _battery_cache["low"]

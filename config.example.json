@@ -53,6 +53,8 @@
     "climate": ["climate.upstairs", "climate.downstairs"],
     "co2": "sensor.living_room_carbon_dioxide",
     "co2_limit": 1000,
+    "pm25": "sensor.living_room_pm2_5",
+    "pm25_limit": 25,
     "leaks": [{"entity": "binary_sensor.water_leak_sensor", "name": "Laundry"}],
     "doors": ["binary_sensor.fridge_door", "binary_sensor.freezer_door"],
     "door_minutes": 3,
@@ -60,7 +62,13 @@
     "oven_minutes": 90,
     "alarm": "alarm_control_panel.home",
     "chargers": [{"name": "Car", "power": "sensor.wall_connector_power", "energy": "sensor.wall_connector_session_energy"}],
-    "doorbell": {"ring": "event.doorbell_ring", "package": "event.doorbell_package", "camera": "camera.doorbell", "package_camera": "camera.doorbell_package"}
+    "doorbell": {"ring": "event.doorbell_ring", "package": "event.doorbell_package", "camera": "camera.doorbell", "package_camera": "camera.doorbell_package"},
+    "alerts": [
+      {"entity": "binary_sensor.garage_smoke_alarm_detected", "text": "Smoke alarm heard · Garage", "level": "danger"},
+      {"entity": "binary_sensor.humidifier_low_water", "text": "Humidifier needs water"}
+    ],
+    "batteries": ["sensor.*_shade_battery_level"],
+    "battery_low": 20
   },
   "night": {
     "start": "22:00",
