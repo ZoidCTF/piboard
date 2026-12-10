@@ -22,7 +22,9 @@ DEFAULTS = {
     "frost_months": [3, 4, 5, 9, 10, 11],
     "lake_station": "08NM083",
     "lake": {"name": "Okanagan Lake", "gauge": "Kelowna"},   # labels for the lake card
-    "ski": {"name": "Big White", "latitude": 49.7317, "longitude": -118.9431, "elevation": 1950},
+    "ski": {"name": "Big White", "latitude": 49.7317, "longitude": -118.9431, "elevation": 1950,
+            # A still webcam image the resort updates in place; leave out "cam" for none.
+            "cam": {"name": "Pow Cam", "url": "https://www.bigwhite.com/sites/default/files/powpow_238.jpg"}},
     "roads": {
         "highways": ["5", "97C", "97", "33"],
         "radius_km": 150,

@@ -168,14 +168,19 @@ const Cards = (() => {
   }
 
   function snowCard(sn) {
-    return `<div class="kicker">${esc(sn.name)}</div>` +
-      `<div class="card-row">` +
-      `<div class="stat"><div class="num">${sn.new_24h_cm}</div><div class="lbl">cm new · 24 h</div></div>` +
-      `<div class="stat"><div class="num">${sn.next_72h_cm}</div><div class="lbl">cm next 3 days</div></div>` +
-      `<div class="stat"><div class="num">${sn.depth_cm}</div><div class="lbl">cm base</div></div>` +
-      `<div class="trip-wx">${icon(sn.icon)}<div class="hilo"><span class="hi">${Math.round(sn.temp)}°</span></div></div></div>`;
+    const stat = (num, lbl) => `<div class="stat"><div class="num">${num}</div><div class="lbl">${lbl}</div></div>`;
+    const stats = stat(sn.new_24h_cm, "cm new · 24 h") + stat(sn.next_72h_cm, "cm next 3 days") + stat(sn.depth_cm, "cm base");
+    const cam = s.ski && s.ski.cam;
+    if (!cam || !cam.url) {
+      return `<div class="kicker">${esc(sn.name)}</div><div class="card-row">${stats}` +
+        `<div class="trip-wx">${icon(sn.icon)}<div class="hilo"><span class="hi">${Math.round(sn.temp)}°</span></div></div></div>`;
+    }
+    // With a webcam: stats on the left (temperature as a fourth stat), the camera filling the right.
+    const bust = Math.floor(Date.now() / 600000); // the resort updates it every few minutes; its server says cache for a day
+    return `<div class="snow-split"><div><div class="kicker">${esc(sn.name)}</div>` +
+      `<div class="card-row">${stats}${stat(`${Math.round(sn.temp)}°`, "on the hill")}</div></div>` +
+      `<figure class="cam"><img src="${esc(cam.url)}?t=${bust}" alt=""><figcaption>${esc(cam.name || "")}</figcaption></figure></div>`;
   }
-
   function roadsCard(r) {
     const bust = Math.floor(Date.now() / 600000); // new webcam image every 10 minutes
     const cams = r.cameras.map((c) =>
