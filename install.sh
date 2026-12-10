@@ -83,6 +83,17 @@ sudo cmp -s "$tmp" /etc/systemd/system/wifi-watchdog.timer || sudo install -m 64
 rm -f "$tmp"
 sudo systemctl daemon-reload
 sudo systemctl enable --now wifi-watchdog.timer >/dev/null 2>&1
+# Keep the Pi off the access points in config.json's "wifi_avoid" (see bin/wifi-avoid.sh). NetworkManager
+# only runs root-owned dispatcher scripts, so install a small root-owned one that calls ours.
+chmod +x "$DIR/bin/wifi-avoid.sh"
+if [ -d /etc/NetworkManager/dispatcher.d ]; then
+  tmp=$(mktemp)
+  printf '#!/bin/sh\nexec %s/bin/wifi-avoid.sh "$@"\n' "$DIR" >"$tmp"
+  hook=/etc/NetworkManager/dispatcher.d/90-piboard-wifi-avoid
+  sudo cmp -s "$tmp" "$hook" || sudo install -m 755 -o root -g root "$tmp" "$hook"
+  rm -f "$tmp"
+  sudo "$DIR/bin/wifi-avoid.sh"
+fi
 
 echo "==> Desktop session"
 chmod +x "$KIOSK"
