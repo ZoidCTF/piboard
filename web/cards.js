@@ -188,7 +188,8 @@ const Cards = (() => {
     const now = `<div class="away-now">${icon(a.icon)}<div class="num">${Math.round(a.temp)}°</div></div>`;
     const stats = stat(`${Math.round(a.hi)}° / ${Math.round(a.lo)}°`, "today") +
       stat(`${Math.round(a.feels)}°`, "feels like");
-    const head = `<div class="kicker">${esc(a.name)} · ${there} there</div><div class="card-row">${now}${stats}</div>`;
+    // Two lines (now, then today), so the webcam beside them gets the room.
+    const head = `<div class="kicker">${esc(a.name)} · ${there} there</div>${now}<div class="card-row">${stats}</div>`;
     const cam = s.away && s.away.cam;
     if (!cam || !cam.url) return head;
     const bust = Math.floor(Date.now() / 120000); // a fresh picture every couple of minutes

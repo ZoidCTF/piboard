@@ -187,11 +187,13 @@ img.wx { display: block; filter: drop-shadow(0 0.05rem 0.2rem rgba(0, 0, 0, 0.35
 .snow-split .stat .num { font-size: 2.7rem; }
 .snow-split .stat .lbl { white-space: nowrap; font-size: 0.9rem; }
 .snow-split .cam { margin-left: auto; flex: none; height: 100%; max-height: none; aspect-ratio: 16 / 10; }
-.away-now { display: flex; align-items: center; gap: 0.3rem; }
-.away-now .wx { width: 4.2rem; height: 4.2rem; }
-.away-now .num { font-size: 3.4rem; font-weight: 300; line-height: 1; }
-.card-away .card-row { gap: 1.1rem; }
-.card-away .stat .num { font-size: 2.2rem; white-space: nowrap; }
+.away-now { display: flex; align-items: center; gap: 0.4rem; margin-top: 0.5rem; }
+.away-now .wx { width: 4rem; height: 4rem; margin: -0.4rem 0; }
+.away-now .num { font-size: 3.2rem; font-weight: 300; line-height: 1; }
+.card-away .snow-split .card-row { gap: 1.6rem; margin-top: 0.6rem; }
+.card-away .stat { text-align: left; }
+.card-away .kicker { white-space: nowrap; }
+.card-away .stat .num { font-size: 1.9rem; white-space: nowrap; }
 .heat { display: inline-block; width: 0.45rem; height: 0.45rem; margin-left: 0.3rem; vertical-align: super; border-radius: 50%; background: #f39c4a; }
 .card-doorbell { display: flex; flex-direction: column; }
 .cam.doorbell { flex: 1; min-height: 0; max-height: none; margin-top: 0.4rem; aspect-ratio: 4 / 3; }
