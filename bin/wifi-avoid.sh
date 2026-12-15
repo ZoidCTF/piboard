@@ -25,7 +25,7 @@ EOF
 )
 
 if out=$(wpa_cli -i wlan0 set disallow_aps "$list" 2>&1) && [ "$out" = OK ]; then
-  [ -n "$list" ] && logger -t wifi-avoid "avoiding ${list//bssid /}"
+  if [ -n "$list" ]; then logger -t wifi-avoid "avoiding ${list//bssid /}"; fi
 else
   logger -t wifi-avoid "couldn't set the avoid list: $out"
 fi

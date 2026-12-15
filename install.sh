@@ -68,8 +68,8 @@ echo "==> Wi-Fi"
 # Power saving makes the Pi's Wi-Fi drop packets and stall; turn it off on each Wi-Fi connection.
 if command -v nmcli >/dev/null; then
   nmcli -t -f NAME,TYPE connection show | awk -F: '$2 == "802-11-wireless" { print $1 }' | while read -r c; do
-    [ "$(nmcli -g 802-11-wireless.powersave connection show "$c")" = 2 ] ||
-      sudo nmcli connection modify "$c" 802-11-wireless.powersave 2
+    case "$(nmcli -g 802-11-wireless.powersave connection show "$c")" in 2|disable) continue ;; esac
+    sudo nmcli connection modify "$c" 802-11-wireless.powersave 2
   done
 fi
 # The watchdog reconnects the Wi-Fi if it stops reaching the router (see bin/wifi-watchdog.sh).
