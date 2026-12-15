@@ -181,6 +181,22 @@ const Cards = (() => {
       `<div class="card-row">${stats}${stat(`${Math.round(sn.temp)}°`, "on the hill")}</div></div>` +
       `<figure class="cam"><img src="${esc(cam.url)}?t=${bust}" alt=""><figcaption>${esc(cam.name || "")}</figcaption></figure></div>`;
   }
+
+  function awayCard(a) {
+    const stat = (num, lbl) => `<div class="stat"><div class="num">${num}</div><div class="lbl">${lbl}</div></div>`;
+    const there = new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: a.timezone });
+    const now = `<div class="away-now">${icon(a.icon)}<div class="num">${Math.round(a.temp)}°</div></div>`;
+    const stats = stat(`${Math.round(a.hi)}° / ${Math.round(a.lo)}°`, "today") +
+      stat(`${Math.round(a.feels)}°`, "feels like");
+    const head = `<div class="kicker">${esc(a.name)} · ${there} there</div><div class="card-row">${now}${stats}</div>`;
+    const cam = s.away && s.away.cam;
+    if (!cam || !cam.url) return head;
+    const bust = Math.floor(Date.now() / 120000); // a fresh picture every couple of minutes
+    const sep = cam.url.includes("?") ? "&" : "?";
+    return `<div class="snow-split"><div>${head}</div>` +
+      `<figure class="cam"><img src="${esc(cam.url)}${sep}t=${bust}" alt=""><figcaption>${esc(cam.name || "")}</figcaption></figure></div>`;
+  }
+
   function roadsCard(r) {
     const bust = Math.floor(Date.now() / 600000); // new webcam image every 10 minutes
     const cams = r.cameras.map((c) =>
@@ -264,6 +280,7 @@ const Cards = (() => {
     if (inSeason(s.summer_months) && (data.weather || data.lake)) list.push({ key: "summer", html: summerCard(data.weather, data.lake, now) });
     if (data.snow && inSeason(s.winter_months)) list.push({ key: "snow", html: snowCard(data.snow) });
     if (data.roads && inSeason(s.winter_months)) list.push({ key: "roads", html: roadsCard(data.roads) });
+    if (data.away && s.away) list.push({ key: "away", html: awayCard(data.away) });
     const h = data.home;
     if (h && h.climate.length) list.push({ key: "home", html: homeCard(h) });
     const aurora = auroraNights();
@@ -333,12 +350,12 @@ const Cards = (() => {
     start(config, params) {
       s = config.seasonal;
       // For testing: ?month=N previews another season's cards; ?card=fires (or
-      // wotd, trip, summer, snow, roads) holds that card instead of rotating.
+      // wotd, trip, summer, snow, roads, away) holds that card instead of rotating.
       if (params.has("month")) monthOverride = Number(params.get("month"));
       if (params.has("card")) pinned = params.get("card");
       if (params.has("aurora")) auroraOverride = Number(params.get("aurora")); // fake tonight's Kp
       const p = config.poll_seconds;
-      for (const name of ["alerts", "fires", "lake", "snow", "roads", "trips", "aurora"]) {
+      for (const name of ["alerts", "fires", "lake", "snow", "roads", "trips", "aurora", "away"]) {
         poll(name, (v) => Cards.set(name, v), p * 5);
       }
       // Home Assistant is on the LAN and the server polls it every few seconds; ask often

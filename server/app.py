@@ -250,7 +250,7 @@ def main():
     cache_dir = ROOT / "cache"
     cache_dir.mkdir(exist_ok=True)
     minutes = {"weather": 15, "air": 30, "calendar": 10, "wotd": 1440, "fx": 180,
-               "alerts": 10, "fires": 30, "lake": 60, "snow": 60, "roads": 15, "trips": 60, "aurora": 30, "home": 1 / 6,
+               "alerts": 10, "fires": 30, "lake": 60, "snow": 60, "roads": 15, "trips": 60, "aurora": 30, "away": 15, "home": 1 / 6,
                **cfg.get("refresh_minutes", {})}
 
     def source(name, fetch, daily=False):
@@ -268,6 +268,7 @@ def main():
         "snow": source("snow", seasonal.snow),
         "roads": source("roads", seasonal.roads),
         "aurora": source("aurora", seasonal.aurora),
+        "away": source("away", seasonal.away),
     }
     if homeassistant.enabled(cfg):
         srcs["home"] = source("home", homeassistant.home)

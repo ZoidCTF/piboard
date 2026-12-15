@@ -42,6 +42,11 @@ DEFAULTS = {
     # Northern lights: Kelowna sits near 55° geomagnetic latitude, so aurora shows low on the
     # northern horizon from about Kp 5 and can climb overhead from about Kp 7.
     "aurora": {"min_kp": 5, "overhead_kp": 7},
+    # A place far away to keep an eye on: its weather and local time, plus a still
+    # webcam image if "cam" is given. None for no card. For example:
+    # {"name": "Saskatoon", "latitude": 52.13, "longitude": -106.67,
+    #  "cam": {"name": "Hwy 12 at Martensville", "url": "https://hotline.gov.sk.ca/map/Cctv/36"}}
+    "away": None,
 }
 
 COMPASS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
@@ -143,6 +148,32 @@ def fires(cfg):
     }
 
 
+# --- Weather somewhere else (Open-Meteo) ---------------------------------------
+
+def away(cfg):
+    a = settings(cfg)["away"]
+    if not a:
+        return None
+    d = get_json("https://api.open-meteo.com/v1/forecast?" + urlencode({
+        "latitude": a["latitude"],
+        "longitude": a["longitude"],
+        "current": "temperature_2m,apparent_temperature,weather_code,is_day",
+        "daily": "temperature_2m_max,temperature_2m_min",
+        "forecast_days": 1,
+        "timezone": "auto",
+    }))
+    cur, day = d["current"], d["daily"]
+    return {
+        "name": a["name"],
+        "timezone": d["timezone"],  # the page shows the local time there
+        "temp": cur["temperature_2m"],
+        "feels": cur["apparent_temperature"],
+        "icon": wmo_icon(cur["weather_code"], bool(cur["is_day"])),
+        "hi": day["temperature_2m_max"][0],
+        "lo": day["temperature_2m_min"][0],
+    }
+
+
 # --- Okanagan Lake level (Environment Canada hydrometric) ----------------------
 
 def lake(cfg):
@@ -166,6 +197,8 @@ def lake(cfg):
 
 def snow(cfg):
     s = settings(cfg)["ski"]
+    if not s:
+        return None  # "ski": null in config turns the snow card off
     d = get_json("https://api.open-meteo.com/v1/forecast?" + urlencode({
         "latitude": s["latitude"],
         "longitude": s["longitude"],
