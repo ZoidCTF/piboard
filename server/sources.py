@@ -5,6 +5,8 @@ import json
 import math
 import re
 import urllib.request
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 from urllib.parse import urlencode
 from xml.etree import ElementTree
 
@@ -140,6 +142,36 @@ def fx(cfg):
         "date": date,
         "provider": provider,
         "rates": [{"code": s, "name": CURRENCY_NAMES.get(s, s), "rate": rates[s]} for s in symbols],
+    }
+
+
+# --- Gas prices (Canadians for Affordable Energy / Dan McTeague) -------------
+
+GAS_URL = "https://www.affordableenergy.ca/gas-prices/{}"
+
+
+def gas(cfg):
+    """Regular gas in a Canadian city, in cents a litre: today's posted price and
+    tomorrow's prediction once it's out. Off unless config has "gas": {"city": ...}."""
+    g = cfg.get("gas") or {}
+    if not g.get("city"):
+        return None
+    url = g.get("url") or GAS_URL.format(g["city"].lower().replace(" ", "-"))
+    page = http_get(url).decode("utf-8", "replace")
+    text = _text(re.sub(r"<(script|style)\b.*?</\1>", " ", page, flags=re.S))
+    days = {}
+    for when, price in re.findall(r"Gas Prices for \w+, (\w+ \d{1,2}, \d{4}) Regular (\d{2,3}\.\d)", text):
+        days[datetime.strptime(when, "%B %d, %Y").date()] = float(price)
+    if not days:
+        raise ValueError("gas price page layout changed")
+    today = datetime.now(ZoneInfo(cfg["timezone"])).date()
+    past = [d for d in days if d <= today]
+    now_day = max(past) if past else min(days)
+    return {
+        "city": g["city"],
+        "price": days[now_day],
+        "date": now_day.isoformat(),
+        "tomorrow": days.get(now_day + timedelta(days=1)),
     }
 
 

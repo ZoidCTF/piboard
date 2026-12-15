@@ -252,7 +252,7 @@ def main():
     tz = ZoneInfo(cfg["timezone"])
     cache_dir = ROOT / "cache"
     cache_dir.mkdir(exist_ok=True)
-    minutes = {"weather": 15, "air": 30, "calendar": 10, "wotd": 1440, "fx": 180,
+    minutes = {"weather": 15, "air": 30, "calendar": 10, "wotd": 1440, "fx": 180, "gas": 60,
                "alerts": 10, "fires": 30, "lake": 60, "snow": 60, "roads": 15, "trips": 60, "aurora": 30, "away": 15, "home": 1 / 6,
                **cfg.get("refresh_minutes", {})}
 
@@ -265,6 +265,7 @@ def main():
         "calendar": source("calendar", ical.calendar, daily=True),
         "wotd": source("wotd", sources.wotd, daily=True),
         "fx": source("fx", sources.fx),
+        "gas": source("gas", sources.gas),
         "alerts": source("alerts", seasonal.alerts),
         "fires": source("fires", seasonal.fires),
         "lake": source("lake", seasonal.lake),

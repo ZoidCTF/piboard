@@ -203,6 +203,14 @@ img.wx { display: block; filter: drop-shadow(0 0.05rem 0.2rem rgba(0, 0, 0, 0.35
 #fx .rates { display: flex; justify-content: space-between; margin-top: 0.3rem; }
 .rate .code { font-size: 0.85rem; font-weight: 500; letter-spacing: 0.08em; color: var(--dim); }
 .rate .val { font-size: 1.7rem; font-weight: 300; line-height: 1.1; font-variant-numeric: tabular-nums; }
+#fx.with-gas { display: flex; gap: 1.6rem; }
+#fx.with-gas > div { flex: 1; }
+#fx.with-gas .gas { border-left: 1px solid rgba(255, 255, 255, 0.12); padding-left: 1.6rem; }
+#fx .gas .rate { margin-top: 0.1rem; }
+#fx .gas .unit { font-size: 0.9rem; color: var(--dim); margin-left: 0.25rem; }
+#fx .gas .next { font-size: 0.85rem; color: var(--dim); white-space: nowrap; }
+#fx .gas .next.up { color: #f39c4a; }
+#fx .gas .next.down { color: #7bd389; }
 
 /* Moon phase */
 #moon { left: 76.4rem; right: 1.2rem; top: 47.2rem; bottom: 1.2rem; padding: 0.8rem 1.4rem; display: flex; align-items: center; gap: 1.2rem; }

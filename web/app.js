@@ -224,11 +224,37 @@ function renderWotd(w) {
   Cards.set("wotd", w);
 }
 
+// Currency strip, shared with the local gas price when config has "gas".
+let fxData = null;
+let gasData = null;
+
 function renderFx(f) {
-  $("fx").innerHTML = `<div class="kicker">1 ${esc(f.base)}</div><div class="rates">` + f.rates.map((r) =>
+  fxData = f;
+  drawFx();
+}
+
+function renderGas(g) {
+  gasData = g;
+  drawFx();
+}
+
+function drawFx() {
+  const f = fxData;
+  const rates = f ? `<div><div class="kicker">1 ${esc(f.base)}</div><div class="rates">` + f.rates.map((r) =>
     `<div class="rate"><div class="code">${esc(r.code)}</div>` +
     `<div class="val">${r.rate.toFixed(r.rate < 10 ? 3 : 2)}</div></div>`
-  ).join("") + `</div>`;
+  ).join("") + `</div></div>` : "";
+  const g = gasData;
+  let gas = "";
+  if (g) {
+    const d = g.tomorrow == null ? null : Math.round((g.tomorrow - g.price) * 10) / 10;
+    const next = d == null ? "" : d === 0 ? "same tomorrow" : `${d > 0 ? "▲" : "▼"} ${Math.abs(d)}¢ tomorrow`;
+    gas = `<div class="gas"><div class="kicker">Gas · ${esc(g.city)}</div><div class="rate">` +
+      `<div class="val">${g.price.toFixed(1)}<span class="unit">¢/L</span></div>` +
+      `<div class="next${d > 0 ? " up" : d < 0 ? " down" : ""}">${next || "regular"}</div></div></div>`;
+  }
+  $("fx").classList.toggle("with-gas", !!g);
+  $("fx").innerHTML = rates + gas;
 }
 
 function renderMoon(now) {
@@ -354,6 +380,7 @@ async function init() {
   poll("calendar", renderCalendar, s);
   poll("wotd", renderWotd, s * 5);
   poll("fx", renderFx, s * 5);
+  poll("gas", renderGas, s * 5);
 }
 
 init();
