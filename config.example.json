@@ -71,6 +71,12 @@
     "batteries": ["sensor.*_shade_battery_level"],
     "battery_low": 20
   },
+  "unifi_protect": {
+    "url": "",
+    "username": "",
+    "password": "",
+    "doorbell": ""
+  },
   "night": {
     "start": "22:00",
     "end": "06:00",

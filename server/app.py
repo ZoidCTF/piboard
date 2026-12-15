@@ -18,6 +18,7 @@ from zoneinfo import ZoneInfo
 
 import homeassistant
 import ical
+import protect
 import seasonal
 import sources
 
@@ -160,7 +161,7 @@ def client_config(cfg):
     for key, default in CLIENT_DEFAULTS.items():
         value = cfg.get(key, default)
         out[key] = {**default, **value} if isinstance(default, dict) and isinstance(value, dict) else value
-    out["home"] = homeassistant.enabled(cfg)   # never the token itself
+    out["home"] = homeassistant.enabled(cfg) or protect.enabled(cfg)   # never the token or password
     return out
 
 
@@ -205,13 +206,15 @@ def make_handler(cfg, srcs):
             self.send(json.dumps(body).encode(), "application/json", "no-store")
 
         def camera(self, which):
-            # Doorbell snapshots, fetched from Home Assistant so its token stays here.
-            if which not in ("camera", "package_camera") or not homeassistant.enabled(cfg):
+            # Doorbell snapshots, fetched from Home Assistant (or UniFi Protect) so its
+            # token or password stays here.
+            source = homeassistant if homeassistant.enabled(cfg) else protect if protect.enabled(cfg) else None
+            if which not in ("camera", "package_camera") or not source:
                 self.send_error(404)
                 return
             try:
-                got = homeassistant.camera_snapshot(cfg, which)
-            except OSError as exc:
+                got = source.camera_snapshot(cfg, which)
+            except (OSError, ValueError) as exc:
                 log.warning("camera %s failed: %s", which, exc)
                 got = None
             if not got:
@@ -272,6 +275,8 @@ def main():
     }
     if homeassistant.enabled(cfg):
         srcs["home"] = source("home", homeassistant.home)
+    elif protect.enabled(cfg):
+        srcs["home"] = source("home", protect.home)
     # Trips are read out of the cached calendar, so they refresh after it.
     srcs["trips"] = Source("trips", lambda: seasonal.trips(cfg, srcs["calendar"].data),
                            minutes["trips"] * 60, cache_dir, tz, daily=True)
