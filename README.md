@@ -24,6 +24,7 @@ Put background photos (`.jpg`, `.png`, `.webp`) in `photos/`. With more than one
 ## Look and behaviour
 
 - Sections sit on translucent panels; `accent` in `config.json` sets the highlight colour.
+- Calendar: `calendar.urls` takes any number of iCal feeds, merged into one grid. Give a person's feed a colour to tell whose events are whose, e.g. `{"url": "<his secret iCal address>", "color": "#5fb4f0"}` and `{"url": "<hers>", "color": "#f08fb8"}`: timed events get a bar in that colour and all-day events a tint. An event on both calendars (both invited) shows once, with a split bar. Feeds without a colour look as before.
 - Night mode (`night` in `config.json`, default 22:00–06:00) dims the screen and parks the wind map.
 - The middle strip shows an hourly forecast, the AQHI (computed from Open-Meteo air quality) and sunrise/sunset.
 - Weather icons are Meteocons and fonts are bundled in `web/`, so nothing loads from the internet except data; see `web/THIRD_PARTY.txt`.

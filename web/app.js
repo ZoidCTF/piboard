@@ -192,6 +192,17 @@ function renderAir(a) {
   Cards.set("air", a);
 }
 
+// A person's calendar colour (or two, split, for an event they share). The server
+// only passes plain hex colours, so they're safe in a style attribute.
+function whoStyle(colors) {
+  if (!colors || !colors.length) return "";
+  const stops = colors.map((c, i) =>
+    `${c} ${(i * 100) / colors.length}% ${((i + 1) * 100) / colors.length}%`).join(", ");
+  // A shared all-day event is tinted halfway between the two.
+  const tint = colors.length > 1 ? `color-mix(in srgb, ${colors[0]}, ${colors[1]})` : colors[0];
+  return ` style="--who: ${tint}; --who-bar: linear-gradient(${stops})"`;
+}
+
 function renderCalendar(c) {
   calendarData = c;
   const today = startOfToday();
@@ -207,10 +218,12 @@ function renderCalendar(c) {
     const label = i === 0 || d.date.getDate() === 1
       ? d.date.toLocaleDateString("en-US", { month: "short", day: "numeric" })
       : d.date.getDate();
-    const evs = d.events.map((e) => e.time
-      ? `<div class="ev"><span class="time">${esc(e.time)}</span> ${esc(e.title)}</div>`
-      : `<div class="ev allday${e.holiday ? " holiday" : ""}">${esc(e.title)}</div>`
-    ).join("");
+    const evs = d.events.map((e) => {
+      const who = whoStyle(e.colors);
+      return e.time
+        ? `<div class="ev${who ? " who" : ""}"${who}><span class="time">${esc(e.time)}</span> ${esc(e.title)}</div>`
+        : `<div class="ev allday${e.holiday ? " holiday" : ""}${who ? " who" : ""}"${who}>${esc(e.title)}</div>`;
+    }).join("");
     return `<div class="${cls}"><div class="num"><span>${label}</span></div><div class="evs">${evs}</div></div>`;
   }).join("");
 

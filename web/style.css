@@ -130,6 +130,10 @@ img.wx { display: block; filter: drop-shadow(0 0.05rem 0.2rem rgba(0, 0, 0, 0.35
 .ev .time { color: var(--dim); }
 .ev.allday { padding: 0.05rem 0.35rem; border-radius: 0.3rem; background: rgba(255, 255, 255, 0.13); }
 .ev.holiday { background: color-mix(in srgb, var(--accent) 32%, transparent); font-weight: 500; }
+/* Whose calendar: a colour bar beside timed events, a tint behind all-day ones. */
+.ev.who { position: relative; padding-left: 0.5rem; }
+.ev.who::before { content: ""; position: absolute; left: 0; top: 0.1rem; bottom: 0.1rem; width: 0.2rem; border-radius: 0.1rem; background: var(--who-bar); }
+.ev.allday.who { padding-left: 0.6rem; background: color-mix(in srgb, var(--who) 28%, transparent); }
 
 /* Middle strip: hourly forecast, air quality, sun times */
 #strip { left: 35rem; right: 1.2rem; top: 27.8rem; height: 10.4rem; padding: 0.9rem 1.2rem; display: flex; gap: 1.2rem; }

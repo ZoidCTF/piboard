@@ -21,7 +21,9 @@
           "observances": ["Halloween", "Christmas Eve", "New Year's Eve", "Valentine's Day", "Mother's Day", "Father's Day"],
           "rename": {"Civic/Provincial Day": "BC Day"}
         }
-      }
+      },
+      {"url": "", "color": "#5fb4f0"},
+      {"url": "", "color": "#f08fb8"}
     ],
     "weeks": 3
   },

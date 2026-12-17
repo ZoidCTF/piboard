@@ -93,6 +93,41 @@ class CalendarTest(unittest.TestCase):
         self.assertEqual(self.days["2026-10-24"][0], {"time": "", "title": "Overnight", "all_day": True})
 
 
+WIFE_ICS = """BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//test//EN
+BEGIN:VEVENT
+UID:utc
+SUMMARY:Pack Windows
+DTSTART:20261022T150000Z
+DTEND:20261022T160000Z
+END:VEVENT
+BEGIN:VEVENT
+UID:yoga
+SUMMARY:Yoga
+DTSTART:20261022T010000Z
+DTEND:20261022T020000Z
+END:VEVENT
+END:VCALENDAR
+"""
+
+
+class TwoCalendarsTest(unittest.TestCase):
+    def setUp(self):
+        his = icalendar.Calendar.from_ical(ICS)
+        hers = icalendar.Calendar.from_ical(WIFE_ICS)
+        grid = ical.build_grid([(his, None, "#7bc8f6"), (hers, None, "#f7a8c8")], date(2026, 10, 21), 3, TZ)
+        self.days = {d["date"]: d["events"] for d in grid["days"]}
+
+    def test_each_calendar_keeps_its_colour(self):
+        self.assertEqual(self.days["2026-10-21"], [{"time": "6:00pm", "title": "Yoga", "all_day": False, "colors": ["#f7a8c8"]}])
+        self.assertEqual(self.days["2026-10-19"][0]["colors"], ["#7bc8f6"])
+
+    def test_shared_event_listed_once_with_both_colours(self):
+        self.assertEqual(self.days["2026-10-22"], [{"time": "8:00am", "title": "Pack Windows", "all_day": False,
+                                                    "colors": ["#7bc8f6", "#f7a8c8"]}])
+
+
 HOLIDAYS_ICS = """BEGIN:VCALENDAR
 VERSION:2.0
 PRODID:-//Google Inc//Google Calendar 70.9054//EN
