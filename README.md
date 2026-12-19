@@ -2,6 +2,10 @@
 
 A self-hosted wall dashboard for a Raspberry Pi 5 driving a 1920×1080 screen. See [SPEC.md](SPEC.md).
 
+![piboard showing a demo calendar for two people, Vancouver weather, the wind map and the word of the day](docs/screenshot.jpg)
+
+*The demo board: calendar events are made up, everything else is live data.*
+
 - `server/` is a stdlib Python HTTP server. It fetches weather (Open-Meteo), the calendar (iCal), the word of the day (Merriam-Webster RSS) and currency rates (Frankfurter, with open.er-api.com as a fallback) on a schedule, and caches the last good result in `cache/`.
 - `web/` holds the full-screen page. It polls `/api/*` and keeps showing old data if a request fails.
 - `bin/kiosk.sh` waits for the server, then keeps Chromium running in kiosk mode. It restarts Chromium when the page stops pinging `/api/ping` for two minutes (a blank page after a busy boot, or a frozen tab), when a Chromium renderer nears its open-file limit (each unread fetch response holds a 2 MB shared-memory handle, and at 1024 the screen goes white; the page reads every response, so this is a safety net), or when the screen is all white twice in a row. Chromium's errors go to `~/.cache/piboard-chromium.log`, with the previous run's kept as `.log.1`.
