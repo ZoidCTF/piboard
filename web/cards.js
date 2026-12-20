@@ -190,7 +190,8 @@ const Cards = (() => {
       stat(`${Math.round(a.feels)}°`, "feels like");
     // Two lines (now, then today), so the webcam beside them gets the room.
     const head = `<div class="kicker">${esc(a.name)} · ${there} there</div>${now}<div class="card-row">${stats}</div>`;
-    const cam = s.away && s.away.cam;
+    // Older servers sent one place without its camera; it was in the settings then.
+    const cam = a.cam || (s.away && s.away.cam);
     if (!cam || !cam.url) return head;
     const bust = Math.floor(Date.now() / 120000); // a fresh picture every couple of minutes
     const sep = cam.url.includes("?") ? "&" : "?";
@@ -281,7 +282,8 @@ const Cards = (() => {
     if (inSeason(s.summer_months) && (data.weather || data.lake)) list.push({ key: "summer", html: summerCard(data.weather, data.lake, now) });
     if (data.snow && inSeason(s.winter_months)) list.push({ key: "snow", html: snowCard(data.snow) });
     if (data.roads && inSeason(s.winter_months)) list.push({ key: "roads", html: roadsCard(data.roads) });
-    if (data.away && s.away) list.push({ key: "away", html: awayCard(data.away) });
+    // One card per far-away place (away-0, away-1, ...); ?card=away holds the first.
+    if (data.away && s.away) [].concat(data.away).forEach((a, i) => list.push({ key: `away-${i}`, html: awayCard(a) }));
     const h = data.home;
     if (h && h.climate.length) list.push({ key: "home", html: homeCard(h) });
     const aurora = auroraNights();

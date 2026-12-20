@@ -43,7 +43,8 @@ DEFAULTS = {
     # northern horizon from about Kp 5 and can climb overhead from about Kp 7.
     "aurora": {"min_kp": 5, "overhead_kp": 7},
     # A place far away to keep an eye on: its weather and local time, plus a still
-    # webcam image if "cam" is given. None for no card. For example:
+    # webcam image if "cam" is given. None for no card; a list of places makes one card
+    # each. For example:
     # {"name": "Saskatoon", "latitude": 52.13, "longitude": -106.67,
     #  "cam": {"name": "Hwy 12 at Martensville", "url": "https://hotline.gov.sk.ca/map/Cctv/36"}}
     "away": None,
@@ -151,9 +152,16 @@ def fires(cfg):
 # --- Weather somewhere else (Open-Meteo) ---------------------------------------
 
 def away(cfg):
-    a = settings(cfg)["away"]
-    if not a:
+    """One entry per far-away place; "away" may be a single place or a list of them."""
+    places = settings(cfg)["away"]
+    if not places:
         return None
+    if isinstance(places, dict):
+        places = [places]
+    return [away_place(a) for a in places]
+
+
+def away_place(a):
     d = get_json("https://api.open-meteo.com/v1/forecast?" + urlencode({
         "latitude": a["latitude"],
         "longitude": a["longitude"],
@@ -163,7 +171,7 @@ def away(cfg):
         "timezone": "auto",
     }))
     cur, day = d["current"], d["daily"]
-    return {
+    out = {
         "name": a["name"],
         "timezone": d["timezone"],  # the page shows the local time there
         "temp": cur["temperature_2m"],
@@ -172,6 +180,10 @@ def away(cfg):
         "hi": day["temperature_2m_max"][0],
         "lo": day["temperature_2m_min"][0],
     }
+    cam = a.get("cam")
+    if cam and cam.get("url"):
+        out["cam"] = {"name": cam.get("name", ""), "url": cam["url"]}
+    return out
 
 
 # --- Okanagan Lake level (Environment Canada hydrometric) ----------------------

@@ -221,6 +221,25 @@ class SeasonalTest(unittest.TestCase):
         self.assertEqual(seasonal.compass(49.888, -119.496, 50.267, -119.272), "N")
         self.assertEqual(seasonal.compass(49.888, -119.496, 49.89, -121.45), "W")
 
+    def test_away_one_or_many_places(self):
+        reply = {"timezone": "America/Regina",
+                 "current": {"temperature_2m": -10, "apparent_temperature": -15, "weather_code": 0, "is_day": 1},
+                 "daily": {"temperature_2m_max": [-5], "temperature_2m_min": [-14]}}
+        real, seasonal.get_json = seasonal.get_json, lambda url: reply
+        try:
+            sk = {"name": "Saskatoon", "latitude": 52.13, "longitude": -106.67,
+                  "cam": {"name": "Hwy 12", "url": "https://example.com/sk.jpg"}}
+            yyc = {"name": "Calgary", "latitude": 51.05, "longitude": -114.07}
+            one = seasonal.away({"seasonal": {"away": sk}})
+            self.assertEqual([p["name"] for p in one], ["Saskatoon"])
+            self.assertEqual(one[0]["cam"]["url"], "https://example.com/sk.jpg")
+            two = seasonal.away({"seasonal": {"away": [sk, yyc]}})
+            self.assertEqual([p["name"] for p in two], ["Saskatoon", "Calgary"])
+            self.assertNotIn("cam", two[1])
+            self.assertIsNone(seasonal.away({"seasonal": {"away": None}}))
+        finally:
+            seasonal.get_json = real
+
     def test_highway_and_points(self):
         self.assertEqual(seasonal.highway_of("Highway 97C, Okanagan Connector"), "97C")
         self.assertIsNone(seasonal.highway_of("E 25th Street Offramp"))
