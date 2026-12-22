@@ -19,6 +19,7 @@ from zoneinfo import ZoneInfo
 import chime
 import homeassistant
 import ical
+import monitor
 import protect
 import seasonal
 import sources
@@ -285,6 +286,8 @@ def main():
     threading.Thread(target=run_scheduler, args=(srcs,), daemon=True).start()
     if chime.settings(cfg)["enabled"]:
         threading.Thread(target=chime.run, args=(cfg, cache_dir, tz), daemon=True).start()
+    if monitor.enabled(cfg):
+        threading.Thread(target=monitor.run, args=(cfg, tz), daemon=True).start()
 
     host, port = cfg["host"], cfg["port"]
     server = ThreadingHTTPServer((host, port), make_handler(cfg, srcs))

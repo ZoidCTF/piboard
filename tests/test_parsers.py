@@ -13,6 +13,7 @@ import icalendar  # noqa: E402
 
 import chime  # noqa: E402
 import ical  # noqa: E402
+import monitor  # noqa: E402
 import seasonal  # noqa: E402
 import sources  # noqa: E402
 
@@ -335,6 +336,31 @@ class ChimeTest(unittest.TestCase):
                     seconds.append(w.getnframes() / w.getframerate())
         self.assertAlmostEqual(seconds[0], 8.0, places=2)
         self.assertAlmostEqual(seconds[1], 8.0 + 2 * 1.7, places=2)
+
+
+class MonitorTest(unittest.TestCase):
+    CFG = {"monitor": {"volume": 100, "brightness": 80, "night_brightness": 40}, "night": {"start": "22:00", "end": "6:00"}}
+
+    def test_off_unless_set(self):
+        self.assertFalse(monitor.enabled({}))
+        self.assertFalse(monitor.enabled({"monitor": {"volume": None}}))
+        self.assertTrue(monitor.enabled({"monitor": {"volume": 0}}))
+
+    def test_day_and_night(self):
+        at = lambda h, m=0: monitor.wanted(self.CFG, datetime(2026, 12, 22, h, m, tzinfo=TZ))
+        self.assertEqual(at(21, 59), {"volume": 100, "brightness": 80})
+        self.assertEqual(at(22), {"volume": 100, "brightness": 40})
+        self.assertEqual(at(5, 59), {"volume": 100, "brightness": 40})
+        self.assertEqual(at(6), {"volume": 100, "brightness": 80})
+        only_volume = {"monitor": {"volume": 120}}
+        self.assertEqual(monitor.wanted(only_volume, datetime(2026, 12, 22, 23, tzinfo=TZ)), {"volume": 100})
+
+    def test_messages(self):
+        self.assertEqual(monitor.packet(0x01, 0x10).hex(), "51820110ac")
+        reply = bytes.fromhex("6e88020062000064003280")   # from a Raspberry Pi Monitor
+        self.assertEqual(monitor.parse_reply(reply, 0x62), 50)
+        self.assertIsNone(monitor.parse_reply(reply, 0x10))
+        self.assertIsNone(monitor.parse_reply(reply[:-1] + b"\0", 0x62))
 
 
 if __name__ == "__main__":
