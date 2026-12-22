@@ -1,7 +1,9 @@
 import json
 import sys
+import tempfile
 import unittest
-from datetime import date
+import wave
+from datetime import date, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -9,6 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "server"))
 
 import icalendar  # noqa: E402
 
+import chime  # noqa: E402
 import ical  # noqa: E402
 import seasonal  # noqa: E402
 import sources  # noqa: E402
@@ -300,6 +303,38 @@ class AuroraTest(unittest.TestCase):
         blocks = [{"time_tag": "2026-11-14T03:00:00", "kp": 6.0, "observed": "observed"}]
         now = datetime(2026, 11, 14, 18, 0, tzinfo=utc)
         self.assertEqual(seasonal.aurora_nights(blocks, sun, {}, TZ, now), [])
+
+
+class ChimeTest(unittest.TestCase):
+    def test_off_unless_enabled(self):
+        self.assertFalse(chime.settings({})["enabled"])
+        self.assertEqual(chime.settings({"chime": {"enabled": True, "end": "20:00"}}),
+                         {"enabled": True, "start": "08:00", "end": "20:00"})
+
+    def test_hours(self):
+        self.assertEqual([h for h in range(24) if chime.rings_at(h, "08:00", "21:00")], list(range(8, 22)))
+        self.assertEqual([h for h in range(24) if chime.rings_at(h, "22:30", "01:00")], [0, 1, 23])
+
+    def test_due_once_and_only_on_the_hour(self):
+        def due(*times):
+            before, now = (datetime(2026, 12, 21, *t, tzinfo=TZ) for t in times)
+            return chime.due(before, now, "08:00", "21:00")
+        self.assertTrue(due((17, 59, 50), (18, 0, 0)))
+        self.assertFalse(due((18, 0, 0), (18, 0, 20)))    # already rung
+        self.assertFalse(due((17, 59, 50), (18, 0, 45)))  # too late
+        self.assertFalse(due((14, 10, 0), (18, 25, 0)))   # clock corrected
+        self.assertFalse(due((21, 59, 50), (22, 0, 0)))   # after hours
+
+    def test_one_bong_per_hour(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            seconds = []
+            for bongs in (1, 3):
+                path = Path(tmp) / f"{bongs}.wav"
+                chime.render(path, bongs)
+                with wave.open(str(path)) as w:
+                    seconds.append(w.getnframes() / w.getframerate())
+        self.assertAlmostEqual(seconds[0], 8.0, places=2)
+        self.assertAlmostEqual(seconds[1], 8.0 + 2 * 1.7, places=2)
 
 
 if __name__ == "__main__":

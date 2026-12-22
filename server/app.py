@@ -16,6 +16,7 @@ from pathlib import Path
 from urllib.parse import quote, unquote, urlparse
 from zoneinfo import ZoneInfo
 
+import chime
 import homeassistant
 import ical
 import protect
@@ -282,6 +283,8 @@ def main():
     srcs["trips"] = Source("trips", lambda: seasonal.trips(cfg, srcs["calendar"].data),
                            minutes["trips"] * 60, cache_dir, tz, daily=True)
     threading.Thread(target=run_scheduler, args=(srcs,), daemon=True).start()
+    if chime.settings(cfg)["enabled"]:
+        threading.Thread(target=chime.run, args=(cfg, cache_dir, tz), daemon=True).start()
 
     host, port = cfg["host"], cfg["port"]
     server = ThreadingHTTPServer((host, port), make_handler(cfg, srcs))
