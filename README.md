@@ -29,6 +29,7 @@ Put background photos (`.jpg`, `.png`, `.webp`) in `photos/`. With more than one
 
 - Sections sit on translucent panels; `accent` in `config.json` sets the highlight colour.
 - Calendar: `calendar.urls` takes any number of iCal feeds, merged into one grid. Give a person's feed a colour to tell whose events are whose, e.g. `{"url": "<his secret iCal address>", "color": "#5fb4f0"}` and `{"url": "<hers>", "color": "#f08fb8"}`: timed events get a bar in that colour and all-day events a tint. An event on both calendars (both invited) shows once, with a split bar. Feeds without a colour look as before.
+- Birthdays from contacts (`calendar.birthdays`, e.g. `{"file": "birthdays.vcf", "color": "#ff7a1a"}`): shows a cake and the name every year for each contact with a birthday in a vCard export. Phones keep these out of the calendar's iCal address. On an iPhone: Contacts, Lists, press and hold All Contacts, Export, with only names and birthdays included. Copy the file to the `piboard` folder (`*.vcf` is ignored by git); it's a snapshot, so export again after adding birthdays.
 - Night mode (`night` in `config.json`, default 22:00–06:00) dims the screen and parks the wind map.
 - The middle strip shows an hourly forecast, the AQHI (computed from Open-Meteo air quality) and sunrise/sunset.
 - Weather icons are Meteocons and fonts are bundled in `web/`, so nothing loads from the internet except data; see `web/THIRD_PARTY.txt`.

@@ -132,6 +132,57 @@ class TwoCalendarsTest(unittest.TestCase):
                                                     "colors": ["#7bc8f6", "#f7a8c8"]}])
 
 
+VCARDS = """BEGIN:VCARD
+VERSION:3.0
+N:Example;Ann;;;
+FN:Ann Example
+BDAY:1980-10-20
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+N:Lee;Jo\\, Sr.;;;
+item1.BDAY;X-APPLE-OMIT-YEAR=1604:1604-10-22
+END:VCARD
+BEGIN:VCARD
+VERSION:4.0
+FN:A Very Long Na
+ me
+BDAY;VALUE=date:--0229
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:No Birthday
+END:VCARD
+"""
+
+
+class BirthdaysTest(unittest.TestCase):
+    PEOPLE = [("Ann Example", 10, 20), ("Jo, Sr. Lee", 10, 22), ("A Very Long Name", 2, 29)]
+
+    def test_read(self):
+        self.assertEqual(ical.read_birthdays(VCARDS), self.PEOPLE)
+        self.assertEqual(ical.read_birthdays(VCARDS.replace("\n", "\r\n")), self.PEOPLE)
+        self.assertEqual(ical.read_birthdays("BEGIN:VCARD\nFN:X\nBDAY:19800506T000000Z\nEND:VCARD"), [("X", 5, 6)])
+
+    def test_in_the_grid(self):
+        his = icalendar.Calendar.from_ical(ICS)
+        grid = ical.build_grid([his], date(2026, 10, 21), 3, TZ, (self.PEOPLE, "#ff7a1a"))
+        days = {d["date"]: d["events"] for d in grid["days"]}
+        bday = {"time": "", "title": "Ann Example", "all_day": True, "birthday": True, "colors": ["#ff7a1a"]}
+        self.assertEqual(days["2026-10-20"][0], bday)
+        self.assertIn("Jo, Sr. Lee", [e["title"] for e in days["2026-10-22"]])
+
+    def test_leap_day(self):
+        on = lambda y: [d.isoformat() for d, _ in ical.birthday_entries(self.PEOPLE, date(y, 2, 1), date(y, 4, 1))]
+        self.assertEqual(on(2027), ["2027-02-28"])
+        self.assertEqual(on(2028), ["2028-02-29"])
+
+    def test_missing_file_is_not_fatal(self):
+        self.assertEqual(ical.load_birthdays(None), ([], None))
+        with self.assertLogs("piboard", "WARNING"):
+            self.assertEqual(ical.load_birthdays({"file": "no-such-file.vcf"}), ([], None))
+
+
 HOLIDAYS_ICS = """BEGIN:VCALENDAR
 VERSION:2.0
 PRODID:-//Google Inc//Google Calendar 70.9054//EN

@@ -3,8 +3,10 @@
 Named ical rather than calendar so it doesn't shadow the stdlib module.
 """
 
+import logging
 import re
 from datetime import date, datetime, time, timedelta
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import icalendar
@@ -12,6 +14,11 @@ import recurring_ical_events
 import x_wr_timezone
 
 from sources import http_get
+
+ROOT = Path(__file__).resolve().parent.parent
+HEX_COLOR = re.compile(r"#[0-9a-fA-F]{3,8}")   # only plain hex colours reach the page's style attribute
+
+log = logging.getLogger("piboard")
 
 
 def fmt_time(t):
@@ -95,19 +102,69 @@ def expand(cal, start, end, tz, title_for=None, color=None):
                 yield s + timedelta(days=i), {"time": "", "title": title, "all_day": True, "_sort": time.min, **extra}
 
 
-def build_grid(cals, today, weeks, tz):
+def read_birthdays(text):
+    """[(name, month, day)] from a contacts export (vCard); contacts without a birthday are skipped."""
+    text = re.sub(r"\r?\n[ \t]", "", text)   # unfold long lines
+    people = []
+    for card in re.findall(r"BEGIN:VCARD(.*?)END:VCARD", text, re.S | re.I):
+        fields = {}
+        for line in card.splitlines():
+            key, colon, value = line.partition(":")
+            if colon:   # "item1.BDAY;VALUE=date:1980-05-06" -> BDAY
+                fields.setdefault(key.split(";")[0].split(".")[-1].upper(), value.strip())
+        # 1980-05-06, 19800506, --05-06 or --0506 (no year), perhaps with a time after it
+        born = re.match(r"(?:\d{4}|-)-?(\d\d)-?(\d\d)(?!\d)", fields.get("BDAY", ""))
+        name = fields.get("FN") or " ".join(reversed([p for p in fields.get("N", "").split(";")[:2] if p]))
+        name = re.sub(r"\\(.)", r"\1", name).strip()
+        if born and name:
+            people.append((name, int(born[1]), int(born[2])))
+    return people
+
+
+def birthday_entries(people, start, end, color=None):
+    """Yield (day, entry) for each birthday within [start, end)."""
+    for i in range((end - start).days):
+        day = start + timedelta(days=i)
+        dates = {(day.month, day.day)}
+        if (day.month, day.day) == (2, 28) and (day + timedelta(days=1)).month == 3:
+            dates.add((2, 29))   # leap-day birthdays, in other years
+        for name, month, dom in people:
+            if (month, dom) in dates:
+                yield day, {"time": "", "title": name, "all_day": True, "birthday": True, "_sort": time.min, "_uid": "",
+                            **({"colors": [color]} if color else {})}
+
+
+def load_birthdays(opts):
+    """(people, colour) for the calendar.birthdays setting. A missing file doesn't stop the calendar."""
+    if not opts or not opts.get("file"):
+        return [], None
+    try:
+        people = read_birthdays((ROOT / opts["file"]).read_text(encoding="utf-8-sig"))
+    except (OSError, UnicodeDecodeError) as exc:
+        log.warning("birthdays: %s", exc)
+        return [], None
+    color = opts.get("color") or ""
+    return people, color if HEX_COLOR.fullmatch(color) else None
+
+
+def build_grid(cals, today, weeks, tz, birthdays=((), None)):
     """cals: Calendar objects, or (Calendar, title_for[, color]) tuples.
 
     title_for marks a holiday feed; color tags a person's calendar. An event that
     shows up in two calendars (both invited) is listed once, with both colours.
+    birthdays is (people, colour), as from load_birthdays.
     """
     start = grid_start(today)
     end = start + timedelta(days=7 * weeks)
     days = {start + timedelta(days=i): [] for i in range(7 * weeks)}
     seen = {}
+    feeds = []
     for item in cals:
         cal, title_for, color = (*item, None, None)[:3] if isinstance(item, tuple) else (item, None, None)
-        for day, entry in expand(cal, start, end, tz, title_for, color):
+        feeds.append(expand(cal, start, end, tz, title_for, color))
+    feeds.append(birthday_entries(birthdays[0], start, end, birthdays[1]))
+    for feed in feeds:
+        for day, entry in feed:
             if day not in days:
                 continue
             key = (day, entry["_uid"] or entry["title"], entry["time"], entry["title"])
@@ -143,7 +200,7 @@ def calendar(cfg):
         cal = x_wr_timezone.to_standard(icalendar.Calendar.from_ical(http_get(url)))
         holidays = entry.get("holidays") if isinstance(entry, dict) else None
         color = entry.get("color") if isinstance(entry, dict) else None
-        if color and not re.fullmatch(r"#[0-9a-fA-F]{3,8}", color):
-            color = None  # only plain hex colours reach the page's style attribute
+        if color and not HEX_COLOR.fullmatch(color):
+            color = None
         cals.append((cal, holiday_titles(holidays) if holidays is not None else None, color))
-    return build_grid(cals, datetime.now(tz).date(), c.get("weeks", 3), tz)
+    return build_grid(cals, datetime.now(tz).date(), c.get("weeks", 3), tz, load_birthdays(c.get("birthdays")))

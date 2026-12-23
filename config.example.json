@@ -25,6 +25,7 @@
       {"url": "", "color": "#5fb4f0"},
       {"url": "", "color": "#f08fb8"}
     ],
+    "birthdays": {"file": "", "color": "#ff7a1a"},
     "weeks": 3
   },
   "currency": {

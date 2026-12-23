@@ -194,6 +194,9 @@ function renderAir(a) {
 
 // A person's calendar colour (or two, split, for an event they share). The server
 // only passes plain hex colours, so they're safe in a style attribute.
+// Drawn here because Raspberry Pi OS has no emoji font.
+const CAKE = '<svg class="cake" viewBox="0 0 24 24" role="img" aria-label="Birthday:"><path d="M12 1c1.3 1.6 2 2.6 2 3.5a2 2 0 0 1-4 0C10 3.6 10.7 2.6 12 1zM11 7.5h2V10h5a3 3 0 0 1 3 3v1.3c-1.5 0-1.5 1.2-3 1.2s-1.5-1.2-3-1.2-1.5 1.2-3 1.2-1.5-1.2-3-1.2-1.5 1.2-3 1.2-1.5-1.2-3-1.2V13a3 3 0 0 1 3-3h5zM3 16.3c1.5 0 1.5 1.2 3 1.2s1.5-1.2 3-1.2 1.5 1.2 3 1.2 1.5-1.2 3-1.2 1.5 1.2 3 1.2 1.5-1.2 3-1.2V22H3z"/></svg>';
+
 function whoStyle(colors) {
   if (!colors || !colors.length) return "";
   const stops = colors.map((c, i) =>
@@ -222,7 +225,7 @@ function renderCalendar(c) {
       const who = whoStyle(e.colors);
       return e.time
         ? `<div class="ev${who ? " who" : ""}"${who}><span class="time">${esc(e.time)}</span> ${esc(e.title)}</div>`
-        : `<div class="ev allday${e.holiday ? " holiday" : ""}${who ? " who" : ""}"${who}>${esc(e.title)}</div>`;
+        : `<div class="ev allday${e.holiday ? " holiday" : ""}${who ? " who" : ""}"${who}>${e.birthday ? CAKE : ""}${esc(e.title)}</div>`;
     }).join("");
     return `<div class="${cls}"><div class="num"><span>${label}</span></div><div class="evs">${evs}</div></div>`;
   }).join("");

@@ -2,6 +2,9 @@
 config.json
 config.json.bak*
 
+# Contacts exports for calendar.birthdays
+*.vcf
+
 .venv/
 cache/
 __pycache__/
