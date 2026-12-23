@@ -34,7 +34,10 @@ DEFAULTS = {
     "roads": {
         "highways": ["5", "97C", "97", "33"],
         "radius_km": 150,
-        "cameras": [{"id": 685, "name": "Coquihalla Summit"}, {"id": 1156, "name": "Pennask Summit"}],
+        # DriveBC camera ids. "backup" is shown while the camera is stuck on an old picture
+        # (Pennask runs on solar power and drops out in winter).
+        "cameras": [{"id": 685, "name": "Coquihalla Summit"},
+                    {"id": 1156, "name": "Pennask Summit", "backup": {"id": 194, "name": "Elkhart"}}],
     },
     # Open-Meteo forecasts reach 16 days, so trips further out get no forecast anyway.
     "trips": {"keywords": ["Flight", "✈"], "home": "Kelowna", "days_ahead": 16},
@@ -53,6 +56,7 @@ DEFAULTS = {
 COMPASS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
 ALERT_ORDER = {"warning": 0, "watch": 1, "advisory": 2, "statement": 3}
 DRIVEBC = "https://www.drivebc.ca"
+CAMERA_OLD_MINUTES = 60
 FIRES_URL = ("https://services6.arcgis.com/ubm4tcTYICKBpist/arcgis/rest/services/"
              "BCWS_ActiveFires_PublicView/FeatureServer/0/query?")
 
@@ -280,6 +284,27 @@ def highway_of(route_at):
     return m.group(1) if m else None
 
 
+def camera_stuck(info, now):
+    """Whether a DriveBC camera is off or its picture is old (they normally update every 10-15 minutes)."""
+    if info.get("marked_stale") or info.get("is_on") is False:
+        return True
+    updated = info.get("last_update_modified")
+    return bool(updated) and now - datetime.fromisoformat(updated) > timedelta(minutes=CAMERA_OLD_MINUTES)
+
+
+def pick_camera(cam, now):
+    """The camera to show: its backup if it's stuck and the backup isn't."""
+    backup = cam.get("backup")
+    if backup:
+        try:
+            info = lambda c: get_json(f"{DRIVEBC}/api/webcams/{c['id']}/")
+            if camera_stuck(info(cam), now) and not camera_stuck(info(backup), now):
+                return backup
+        except (OSError, ValueError) as exc:   # can't tell: keep the usual camera
+            log.warning("camera check for %s: %s", cam["name"], exc)
+    return cam
+
+
 def roads(cfg):
     r = settings(cfg)["roads"]
     lat, lon = _home(cfg)
@@ -301,7 +326,9 @@ def roads(cfg):
             "closed": bool(e.get("closed")),
         })
     events.sort(key=lambda e: not e["closed"])
-    cams = [{"id": c["id"], "name": c["name"], "url": f"{DRIVEBC}/images/{c['id']}.jpg"} for c in r["cameras"]]
+    now = datetime.now(timezone.utc)
+    cams = [{"id": c["id"], "name": c["name"], "url": f"{DRIVEBC}/images/{c['id']}.jpg"}
+            for c in (pick_camera(c, now) for c in r["cameras"])]
     return {"events": events[:4], "event_count": len(events), "cameras": cams}
 
 

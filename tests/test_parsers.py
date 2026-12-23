@@ -5,6 +5,7 @@ import unittest
 import wave
 from datetime import date, datetime
 from pathlib import Path
+from unittest import mock
 from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "server"))
@@ -301,6 +302,36 @@ class SeasonalTest(unittest.TestCase):
         self.assertEqual(seasonal._points({"type": "Point", "coordinates": [1, 2]}), [[1, 2]])
         self.assertEqual(seasonal._points({"type": "LineString", "coordinates": [[1, 2], [3, 4]]}), [[1, 2], [3, 4]])
         self.assertEqual(seasonal._points({"type": "MultiLineString", "coordinates": [[[1, 2]], [[3, 4]]]}), [[1, 2], [3, 4]])
+
+
+class RoadCameraTest(unittest.TestCase):
+    NOW = datetime.fromisoformat("2026-12-22T18:06:00-07:00")
+    FRESH = {"is_on": True, "marked_stale": False, "last_update_modified": "2026-12-22T17:53:09-07:00"}
+    STUCK = {"is_on": True, "marked_stale": True, "last_update_modified": "2026-12-22T13:08:56-07:00"}
+    CAM = {"id": 1, "name": "Pass", "backup": {"id": 2, "name": "Other"}}
+
+    def pick(self, **replies):
+        def fake(url):
+            reply = replies["main" if url.endswith("/1/") else "backup"]
+            if isinstance(reply, Exception):
+                raise reply
+            return reply
+        with mock.patch.object(seasonal, "get_json", fake):
+            return seasonal.pick_camera(self.CAM, self.NOW)["name"]
+
+    def test_stuck(self):
+        self.assertFalse(seasonal.camera_stuck(self.FRESH, self.NOW))
+        self.assertTrue(seasonal.camera_stuck(self.STUCK, self.NOW))
+        self.assertTrue(seasonal.camera_stuck({**self.STUCK, "marked_stale": False}, self.NOW))   # old, not flagged yet
+        self.assertTrue(seasonal.camera_stuck({**self.FRESH, "is_on": False}, self.NOW))
+        self.assertFalse(seasonal.camera_stuck({}, self.NOW))
+
+    def test_backup_only_when_it_helps(self):
+        self.assertEqual(self.pick(main=self.FRESH, backup=self.FRESH), "Pass")
+        self.assertEqual(self.pick(main=self.STUCK, backup=self.FRESH), "Other")
+        self.assertEqual(self.pick(main=self.STUCK, backup=self.STUCK), "Pass")
+        with self.assertLogs("seasonal", "WARNING"):
+            self.assertEqual(self.pick(main=OSError("down"), backup=self.FRESH), "Pass")
 
 
 class CreditsTest(unittest.TestCase):
