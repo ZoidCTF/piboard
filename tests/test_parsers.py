@@ -310,21 +310,27 @@ class ChimeTest(unittest.TestCase):
     def test_off_unless_enabled(self):
         self.assertFalse(chime.settings({})["enabled"])
         self.assertEqual(chime.settings({"chime": {"enabled": True, "end": "20:00"}}),
-                         {"enabled": True, "start": "08:00", "end": "20:00"})
+                         {"enabled": True, "half_hour": False, "start": "08:00", "end": "20:00"})
 
     def test_hours(self):
-        self.assertEqual([h for h in range(24) if chime.rings_at(h, "08:00", "21:00")], list(range(8, 22)))
-        self.assertEqual([h for h in range(24) if chime.rings_at(h, "22:30", "01:00")], [0, 1, 23])
+        self.assertEqual([h for h in range(24) if chime.rings_at(h * 60, "08:00", "21:00")], list(range(8, 22)))
+        self.assertEqual([h for h in range(24) if chime.rings_at(h * 60, "22:30", "01:00")], [0, 1, 23])
 
     def test_due_once_and_only_on_the_hour(self):
-        def due(*times):
+        def due(*times, half=False):
             before, now = (datetime(2026, 12, 21, *t, tzinfo=TZ) for t in times)
-            return chime.due(before, now, "08:00", "21:00")
+            return chime.due(before, now, "08:00", "21:00", half)
         self.assertTrue(due((17, 59, 50), (18, 0, 0)))
         self.assertFalse(due((18, 0, 0), (18, 0, 20)))    # already rung
         self.assertFalse(due((17, 59, 50), (18, 0, 45)))  # too late
         self.assertFalse(due((14, 10, 0), (18, 25, 0)))   # clock corrected
         self.assertFalse(due((21, 59, 50), (22, 0, 0)))   # after hours
+        self.assertFalse(due((8, 29, 50), (8, 30, 0)))    # half hours are optional
+        self.assertTrue(due((8, 29, 50), (8, 30, 0), half=True))
+        self.assertTrue(due((8, 59, 50), (9, 0, 0), half=True))
+        self.assertFalse(due((8, 30, 0), (8, 30, 20), half=True))
+        self.assertFalse(due((7, 29, 50), (7, 30, 0), half=True))
+        self.assertFalse(due((21, 29, 50), (21, 30, 0), half=True))
 
     def test_one_bong_per_hour(self):
         with tempfile.TemporaryDirectory() as tmp:

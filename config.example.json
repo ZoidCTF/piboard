@@ -49,6 +49,7 @@
   },
   "chime": {
     "enabled": false,
+    "half_hour": false,
     "start": "08:00",
     "end": "21:00"
   },
